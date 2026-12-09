@@ -2,9 +2,9 @@
 Contributors: ivanusto
 Tags: performance, cache, search, feed, xml-rpc
 Requires at least: 5.9
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,13 @@ Turn off "Disable oEmbed endpoints and /embed/ routes". WordPress builds those e
 The frontend HTTP timeout cap excludes REST, AJAX, cron, WP-CLI and logged-in users, so this should be rare. If it happens, disable "Frontend external request throttle" or raise the timeout.
 
 == Changelog ==
+
+= 1.10.0 =
+* Tested with WordPress 7.2.
+* New: "Disable random post URLs" (`PH_DISABLE_RANDOM`), off by default. WordPress 7.2 sends `/random/` and `/?random` to a random post; every hit queries the database and the 302 is sent with no-cache headers, so neither a page cache nor a CDN can absorb it. Turning the setting on uses the core `wp_enable_random_content_redirect` filter, and rewrite rules rebuild after toggling it on the settings screen. It has no effect before 7.2.
+* The managed robots.txt now includes `Disallow: /random/` and `Disallow: /*?random`. The redirect already carries `X-Robots-Tag: noindex`, so these addresses are never indexed as pages.
+* With "Disable XML-RPC" on, the RSD link in `<head>` is removed as well. It only exists to point clients at `xmlrpc.php`.
+* Fixed the README: the search pages limit default is 10 (since 1.9.0), not 3.
 
 = 1.9.0 =
 * "Match titles and excerpts only" (`PH_SEARCH_TITLE_ONLY`) now defaults to off. Matching titles only made search results depend on whether an editor happened to put the word in the headline; keywords in the body were simply unfindable. Coverage now wins by default. Turning it on brings back the sharp reduction in scan cost, because it avoids the `LIKE '%keyword%'` scan over post content, so enable it if search load is a real problem on your site.

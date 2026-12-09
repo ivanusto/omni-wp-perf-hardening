@@ -3,6 +3,27 @@
 本專案遵循 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/) 格式，
 版本號採用 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [1.10.0] - 2026-12-09
+
+### 新增
+
+- **`PH_DISABLE_RANDOM`（後台「Disable random post URLs」），預設 `false`。**
+  WordPress 7.2 新增隨機文章網址 `/random/` 與 `/?random`，每次請求都查詢
+  資料庫，並以不可快取的 302 轉址，頁面快取與 CDN 都吸收不了。開啟後透過
+  核心的 `wp_enable_random_content_redirect` filter 關閉這組網址；後台切換時
+  自動重建 rewrite rules。7.2 之前的版本沒有這個 filter，設定無作用
+- 受管理的 robots.txt 加上 `Disallow: /random/` 與 `Disallow: /*?random`。
+  轉址本身帶 `X-Robots-Tag: noindex`，不會以內容頁進入索引
+
+### 變更
+
+- `PH_DISABLE_XMLRPC` 開啟時一併移除 `<head>` 的 RSD 連結（`rsd_link`）
+- 已在 WordPress 7.2 測試，`Tested up to` 改為 7.2
+
+### 修正
+
+- README 誤寫 `PH_SEARCH_MAX_PAGES` 預設為 `3`，1.9.0 起實際為 `10`
+
 ## [1.9.0] - 2026-08-05
 
 ### 變更

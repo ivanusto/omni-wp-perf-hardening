@@ -68,6 +68,15 @@ mu-plugin 模式同樣有「設定 → Omni 效能強化」後台頁可用。兩
 | `PH_MANAGE_ROBOTS_TXT` | `true` | 接管虛擬 robots.txt |
 | `PH_BLOCK_USER_ENUM` | `true` | 停用未登入者的 REST 使用者列舉 |
 | `PH_DASHBOARD_WIDGETS` | `true` | 移除「WordPress 活動及新聞」與 W3 Total Cache 最新消息 widget |
+| `PH_DISABLE_RANDOM` | `false` | 關閉 WordPress 7.2 的隨機文章網址 `/random/` 與 `/?random`（見下方說明）。7.2 之前的版本無作用 |
+
+#### 隨機文章網址（WordPress 7.2 起）
+
+WordPress 7.2 新增 `/random/` 與 `/?random`，每次請求都會查詢資料庫挑一篇文章，再以帶 `nocache_headers()` 的 302 轉址，頁面快取與 CDN 都無法吸收。這是核心功能，本外掛預設不關閉，只在受管理的 robots.txt 加上 `Disallow: /random/` 與 `Disallow: /*?random`，減少爬蟲反覆觸發。轉址本身帶 `X-Robots-Tag: noindex`，網址不會以內容頁進入索引，因此這裡用 `Disallow` 不會有 `/embed/` 那種「已建立索引但遭封鎖」的問題。
+
+用不到這個功能、或在記錄中看到機器人大量打這兩個網址時，在後台勾選「Disable random post URLs」或設定 `PH_DISABLE_RANDOM` 為 `true`。後台切換會自動重建 rewrite rules；改用常數時，到「設定 > 永久連結」按一次儲存即可（未重建前請求也已不再轉址，只是舊規則仍在）。
+
+`PH_DISABLE_XMLRPC` 開啟時，1.10.0 起也會移除 `<head>` 的 RSD 連結（`rsd_link`），它唯一的用途是指出 `xmlrpc.php` 的位置。
 
 #### oEmbed 的兩段式設定
 
@@ -100,7 +109,7 @@ define( 'PH_DISABLE_OEMBED_ROUTES', false );
 
 需要「內文也搜得到、又不要全表掃描」者，正解是改用專用搜尋索引（Relevanssi、Elasticsearch 等）；本外掛只能壓低原生 `LIKE` 搜尋的成本，無法讓它同時又快又完整。
 
-`PH_SEARCH_NO_FOUND_ROWS` 自 1.8.0 起為獨立設定並預設關閉（處理方式同 1.6.0 的 `PH_SECONDARY_NO_FOUND_ROWS`）。1.8.0 之前搜尋防護會無條件套用 `no_found_rows`，`found_posts` 與 `max_num_pages` 因此為 `0`，佈景主題不輸出分頁連結，原本上百頁的搜尋看起來只剩一頁。搜尋不像標籤頁有現成的 term count 可便宜還原總頁數，省下這筆計算就只能捨棄分頁，故交由站台自行取捨。另外注意 `PH_SEARCH_MAX_PAGES`（預設 `3`）仍會讓超過上限的分頁回空結果，需要更深的搜尋分頁請一併調高或設為 `0`。
+`PH_SEARCH_NO_FOUND_ROWS` 自 1.8.0 起為獨立設定並預設關閉（處理方式同 1.6.0 的 `PH_SECONDARY_NO_FOUND_ROWS`）。1.8.0 之前搜尋防護會無條件套用 `no_found_rows`，`found_posts` 與 `max_num_pages` 因此為 `0`，佈景主題不輸出分頁連結，原本上百頁的搜尋看起來只剩一頁。搜尋不像標籤頁有現成的 term count 可便宜還原總頁數，省下這筆計算就只能捨棄分頁，故交由站台自行取捨。另外注意 `PH_SEARCH_MAX_PAGES`（預設 `10`）仍會讓超過上限的分頁回空結果，需要更深的搜尋分頁請一併調高或設為 `0`。
 
 ### 封存頁與 Feed
 

@@ -3,7 +3,7 @@
  * Plugin Name:  Omni Performance Hardening
  * Plugin URI:   https://github.com/ivanusto/omni-wp-perf-hardening
  * Description:  Tames the most expensive WordPress endpoints: search table scans, archive SQL_CALC_FOUND_ROWS, low-value feeds, oEmbed and XML-RPC, with CDN-friendly cache headers.
- * Version:      1.9.0
+ * Version:      1.10.0
  * Requires PHP: 7.4
  * Requires at least: 5.9
  * Author:       ivanusto
@@ -35,7 +35,7 @@ if ( defined( 'PH_LOADED' ) ) {
 define( 'PH_LOADED', true );
 
 // 用於偵測版本升級，以便重建 rewrite rules；與 PH_* 設定常數無關。
-define( 'OMNI_PERFORMANCE_HARDENING_VERSION', '1.9.0' );
+define( 'OMNI_PERFORMANCE_HARDENING_VERSION', '1.10.0' );
 
 // 載入翻譯：源語言為英文，languages/ 內附 zh_TW。
 // mu-plugin 模式需將 languages/ 一併放入 mu-plugins/。
@@ -88,6 +88,8 @@ function omni_performance_hardening_defaults() {
 		'manage_robots_txt'       => true,
 		'block_user_enum'         => true,
 		'dashboard_widgets'       => true,
+		// WordPress 7.2 的 /random/ 每次都查資料庫且不可快取，但屬核心功能，預設保留。
+		'disable_random'          => false,
 
 		// 搜尋防護。
 		'search_min_len'          => 2,
@@ -572,6 +574,21 @@ if ( omni_performance_hardening_get( 'disable_xmlrpc' ) ) {
 		unset( $headers['X-Pingback'] );
 		return $headers;
 	} );
+
+	// RSD 連結只用來告訴用戶端 xmlrpc.php 的位置，XML-RPC 關閉後已無用途。
+	remove_action( 'wp_head', 'rsd_link' );
+}
+
+/* -------------------------------------------------------------------------
+ * 7a. 隨機文章網址（WordPress 7.2 起）
+ *
+ * /random/ 與 /?random 每次都會查詢資料庫並以不可快取的 302 轉址，
+ * 無法被頁面快取或 CDN 吸收。關閉後核心不再產生這組 rewrite rules，
+ * 請求回到一般的首頁或封存頁處理。7.2 之前的版本沒有這個 filter，不受影響。
+ * ---------------------------------------------------------------------- */
+
+if ( omni_performance_hardening_get( 'disable_random' ) ) {
+	add_filter( 'wp_enable_random_content_redirect', '__return_false' );
 }
 
 if ( omni_performance_hardening_get( 'block_user_enum' ) ) {
@@ -614,6 +631,9 @@ if ( omni_performance_hardening_get( 'manage_robots_txt' ) ) {
 			'Disallow: /*?s=',
 			'Disallow: /search/',
 			'Disallow: /tag/*/feed/',
+			// WordPress 7.2 的隨機文章網址：每次轉到不同文章，對爬蟲沒有價值。
+			'Disallow: /random/',
+			'Disallow: /*?random',
 		);
 
 		if ( omni_performance_hardening_get( 'author_hardening' ) ) {
@@ -704,6 +724,7 @@ if ( is_admin() ) {
 				'disable_oembed_external' => array( 'bool', __( 'Disable external oEmbed discovery', 'omni-performance-hardening' ), __( 'Stops WordPress from probing arbitrary URLs for an oEmbed endpoint when a link is pasted. Providers on the built-in list — YouTube, X, Vimeo and the rest — still embed normally', 'omni-performance-hardening' ) ),
 				'disable_oembed_routes'   => array( 'bool', __( 'Disable oEmbed endpoints and /embed/ routes', 'omni-performance-hardening' ), __( 'Removes this site\'s own oEmbed REST endpoint, its discovery links and the /embed/ pages. Off by default: WordPress needs all three to turn a pasted link to your own post into an embed card, so enabling this leaves those embeds as plain links. Crawl load on /embed/ is already handled with noindex and a long CDN cache. Rewrite rules rebuild automatically after toggling', 'omni-performance-hardening' ) ),
 				'disable_xmlrpc'    => array( 'bool', __( 'Disable XML-RPC', 'omni-performance-hardening' ), __( 'Including pingback', 'omni-performance-hardening' ) ),
+				'disable_random'    => array( 'bool', __( 'Disable random post URLs', 'omni-performance-hardening' ), __( 'WordPress 7.2 and later send /random/ and /?random to a random post. Every hit queries the database and the redirect cannot be cached. Off by default because it is a core feature; turn it on if bots hit these URLs or you do not use them. Rewrite rules rebuild automatically after toggling', 'omni-performance-hardening' ) ),
 				'http_throttle'     => array( 'bool', __( 'Frontend external request throttle', 'omni-performance-hardening' ), __( 'Cap external HTTP timeouts on frontend requests from logged-out visitors', 'omni-performance-hardening' ) ),
 				'manage_robots_txt' => array( 'bool', __( 'Manage robots.txt', 'omni-performance-hardening' ), __( 'Only takes effect when no physical robots.txt exists in the site root', 'omni-performance-hardening' ) ),
 				'block_user_enum'   => array( 'bool', __( 'Block REST user enumeration', 'omni-performance-hardening' ), __( 'Logged-out visitors cannot access /wp/v2/users', 'omni-performance-hardening' ) ),
@@ -791,7 +812,9 @@ if ( is_admin() ) {
 		update_option( 'omni_performance_hardening_settings', $new );
 
 		// /embed/ 路由開關影響 rewrite rules：刪除後於下一個請求依新設定重建。
-		if ( $old['disable_oembed_routes'] !== $new['disable_oembed_routes'] ) {
+		// 隨機文章網址（7.2+）的開關同樣會增減 rewrite rules。
+		if ( $old['disable_oembed_routes'] !== $new['disable_oembed_routes']
+			|| $old['disable_random'] !== $new['disable_random'] ) {
 			delete_option( 'rewrite_rules' );
 		}
 
